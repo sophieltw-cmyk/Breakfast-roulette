@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今天早餐吃哪家？</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #FFF8F0 0%, #FFF0E8 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Noto Sans TC', sans-serif;
+    padding: 20px;
+  }
+  h1 {
+    font-size: clamp(1.4rem, 5vw, 2rem);
+    color: #D4613E;
+    margin-bottom: 4px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-shadow: 2px 2px 0px rgba(212,97,62,0.15);
+  }
+  .subtitle {
+    color: #aaa;
+    margin-bottom: 24px;
+    font-size: 0.9rem;
+  }
+  .wheel-wrap {
+    position: relative;
+    width: min(85vw, 340px);
+  }
+  .pointer {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    font-size: 2rem;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+  }
+  canvas {
+    width: 100%;
+    height: auto;
+    border-radius: 50%;
+    display: block;
+  }
+  button {
+    margin-top: 28px;
+    padding: 14px 48px;
+    font-size: 1.1rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #FF6B35, #D4613E);
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(212,97,62,0.4);
+    transition: all 0.2s;
+    font-family: inherit;
+    letter-spacing: 0.05em;
+  }
+  button:disabled {
+    background: #ccc;
+    box-shadow: none;
+    transform: scale(0.97);
+    cursor: not-allowed;
+  }
+  #result { display: none; }
+  @keyframes popIn {
+    from { transform: scale(0.5); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<h1>🌅 今天早餐吃哪家？</h1>
+<p class="subtitle">轉一下，讓命運來決定！</p>
+
+<div class="wheel-wrap">
+  <div class="pointer">▼</div>
+  <canvas id="wheel" width="340" height="340"></canvas>
+</div>
+
+<button id="spinBtn" onclick="spin()">🎰 開始轉！</button>
+
+<div id="result">
+  <div class="emoji" id="resEmoji"></div>
+  <div class="name" id="resName"></div>
+  <div class="msg">今天就吃這家啦！🎉</div>
+</div>
+
+<script>
+const RESTAURANTS = [
+  { name: "Q BURGER", emoji: "🍔", color: "#FF6B35" },
+  { name: "七早八早",  emoji: "🥚", color: "#F7C59F" },
+  { name: "布里格",   emoji: "🥪", color: "#A8E6CF" },
+  { name: "達利",    emoji: "🥞", color: "#FFD93D" },
+  { name: "壹樓",    emoji: "🍳", color: "#FF8B94" },
+  { name: "18",     emoji: "🥐", color: "#C3B1E1" },
+  { name: "拉亞",    emoji: "🌯", color: "#FFDAC1" },
+];
+
+const TWO_PI = Math.PI * 2;
+const ARC = TWO_PI / RESTAURANTS.length;
+// 指針在正上方，Canvas 0° 是右邊，所以畫圖起始要偏移 -90°
+const OFFSET = -Math.PI / 2;
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+let currentAngle = 0;  // 累計旋轉量（順時針增加）
+let spinning = false;
+
+let winnerIdx = -1;
+
+function drawWheel(rot) {
+  const W = canvas.width;
+  const cx = W / 2, cy = W / 2, r = W / 2 - 10;
+  ctx.clearRect(0, 0, W, W);
+
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.3)";
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, TWO_PI);
+  ctx.fillStyle = "#fff";
+  ctx.fill();
+  ctx.restore();
+
+  RESTAURANTS.forEach((item, i) => {
+    const s = OFFSET + rot + i * ARC;
+    const e = s + ARC;
+    const mid = s + ARC / 2;
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, s, e);
+    ctx.closePath();
+    // 中獎格子加亮
+    if (i === winnerIdx) {
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      ctx.fillStyle = item.color;
+      ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(Date.now() / 200));
+    } else {
+      ctx.fillStyle = item.color;
+      ctx.globalAlpha = 1;
+    }
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx + Math.cos(mid) * r * 0.65, cy + Math.sin(mid) * r * 0.65);
+    ctx.font = `${W * 0.07}px serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(item.emoji, 0, 0);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(mid);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `bold ${W * 0.04}px 'Noto Sans TC', sans-serif`;
+    ctx.fillStyle = i === winnerIdx ? "#C0392B" : "#333";
+    ctx.fillText(item.name, r * 0.33, 0);
+    ctx.restore();
+  });
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, W * 0.08, 0, TWO_PI);
+  ctx.fillStyle = "#fff";
+  ctx.shadowColor = "rgba(0,0,0,0.2)";
+  ctx.shadowBlur = 8;
+  ctx.fill();
+  ctx.strokeStyle = "#eee";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.font = `${W * 0.05}px serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#555";
+  ctx.shadowBlur = 0;
+  ctx.fillText("🍳", cx, cy);
+  ctx.restore();
+}
+
+function getWinnerIndex(rot) {
+  // 指針固定在正上方（OFFSET = -PI/2）
+  // 輪盤旋轉了 rot，第 i 格中心角度 = OFFSET + rot + i*ARC + ARC/2
+  // 我們要找哪一格的中心最接近 -PI/2（正上方）
+  // 即 OFFSET + rot + i*ARC + ARC/2 ≡ -PI/2 (mod 2PI)
+  // 化簡：rot + i*ARC + ARC/2 ≡ 0 (mod 2PI)
+  // 所以 i*ARC ≡ -rot - ARC/2 (mod 2PI)
+  const normalized = ((-rot - ARC / 2) % TWO_PI + TWO_PI) % TWO_PI;
+  return Math.floor(normalized / ARC) % RESTAURANTS.length;
+}
+
+function spin() {
+  if (spinning) return;
+  spinning = true;
+  document.getElementById("spinBtn").disabled = true;
+  winnerIdx = -1;
+
+  const extraSpins = (5 + Math.floor(Math.random() * 5)) * TWO_PI;
+  const targetOffset = Math.random() * TWO_PI;
+  const totalRotation = extraSpins + targetOffset;
+  const duration = 4000;
+  const start = performance.now();
+  const startAngle = currentAngle;
+
+  function animate(now) {
+    const elapsed = now - start;
+    const t = Math.min(elapsed / duration, 1);
+    const ease = 1 - Math.pow(1 - t, 3);
+    currentAngle = startAngle + totalRotation * ease;
+    drawWheel(currentAngle);
+
+    if (t < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      winnerIdx = getWinnerIndex(currentAngle);
+      // 閃爍動畫
+      let flashes = 0;
+      function flash() {
+        drawWheel(currentAngle);
+        flashes++;
+        if (flashes < 12) requestAnimationFrame(flash);
+      }
+      requestAnimationFrame(flash);
+      spinning = false;
+      document.getElementById("spinBtn").disabled = false;
+    }
+  }
+  requestAnimationFrame(animate);
+}
+
+drawWheel(0);
+</script>
+</body>
+</html>
